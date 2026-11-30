@@ -121,6 +121,13 @@ async def login(
     settings = get_settings()
 
     # Check if Keycloak OIDC is enabled and configured
+    # If oidc_enabled is True but issuer_url is not set, raise a clear error
+    if settings.oidc_enabled and not settings.oidc_issuer_url:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail='Keycloak OIDC enabled but issuer URL not configured. Set OIDC_ISSUER_URL in .env.',
+        )
+
     if settings.oidc_enabled and settings.oidc_issuer_url:
         # Keycloak OIDC authentication
         try:
