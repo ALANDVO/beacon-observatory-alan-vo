@@ -299,13 +299,34 @@ async def logout(
     """Logout and invalidate token.
 
     In production, this would invalidate the token in Keycloak.
-    For now, we just accept the logout request and return success.
+    For demo mode, we extract user info and return a confirmation.
     """
+    settings = get_settings()
+
+    # Demo mode: extract user info from token for confirmation
+    if settings.demo_mode or not settings.oidc_enabled:
+        # Decode the JWT to get user info (without signature verification)
+        from jose import jwt
+        from app.core.config import settings as app_settings
+        # Try to get username from the token payload
+        try:
+            payload = jwt.decode(
+                token,
+                options={"verify_signature": False},
+                algorithms=["RS256"]
+            )
+            username = payload.get("preferred_username") or payload.get("sub", "unknown")
+        except Exception:
+            username = "unknown"
+    else:
+        # Keycloak mode: token would be revoked in production
+        username = "unknown"
+
     # In a full Keycloak integration, we would call:
     # POST /auth/token/revoke with the token
     # or redirect to Keycloak logout endpoint
 
-    return {"message": "Successfully logged out"}
+    return {"message": "Successfully logged out", "username": username}
 
 
 @router.get("/me", response_model=UserInfo)
