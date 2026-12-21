@@ -7,6 +7,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+import httpx
 
 from app.core.config import get_settings
 from app.core.database import get_session
@@ -212,6 +213,9 @@ async def login(
 
         except HTTPException:
             raise
+        except httpx.RequestError:
+            # Keycloak server unreachable - fall back to demo mode
+            pass
         except Exception as e:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
