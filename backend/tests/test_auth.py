@@ -174,3 +174,57 @@ class TestOIDCConfigValidation:
         # With issuer_url set but no real Keycloak, it may fail with 401 (invalid credentials)
         # or proceed further. The important thing is it doesn't raise 503 about missing config.
         assert response.status_code in (200, 401, 503)
+
+
+class TestKeycloakUnreachableFallback:
+    """Test that Keycloak unreachable falls back to demo mode."""
+
+    def test_login_with_oidc_enabled_unreachable_keycloak_falls_back_to_demo(self):
+        """When oidc_enabled=True and issuer_url is set but Keycloak is unreachable, falls back to demo mode."""
+        from fastapi.testclient import TestClient
+        from app.main import create_app
+        from app.core.config import get_settings
+
+        settings = get_settings()
+        settings.oidc_enabled = True
+        settings.oidc_issuer_url = 'https://auth.example.com/realms/test'
+
+        app = create_app()
+        client = TestClient(app)
+
+        # Keycloak server is unreachable - should fall back to demo mode
+        response = client.post(
+            '/api/auth/login',
+            json={'username': 'admin', 'password': 'admin123'},
+        )
+        # Should succeed via demo mode fallback
+        assert response.status_code == 200, f'Expected 200 via demo fallback, got {response.status_code}'
+        data = response.json()
+        assert 'access_token' in data
+        assert data['token_type'] == 'bearer'
+        assert data['user_info']['username'] == 'admin'
+        assert data['user_info']['role'] == 'admin'
+
+    def test_login_with_oidc_enabled_unreachable_keycloak_falls_back_viewer(self):
+        """When oidc_enabled=True and issuer_url is set but Keycloak is unreachable, viewer user falls back to demo mode."""
+        from fastapi.testclient import TestClient
+        from app.main import create_app
+        from app.core.config import get_settings
+
+        settings = get_settings()
+        settings.oidc_enabled = True
+        settings.oidc_issuer_url = 'https://auth.example.com/realms/test'
+
+        app = create_app()
+        client = TestClient(app)
+
+        # Viewer user with Keycloak unreachable
+        response = client.post(
+            '/api/auth/login',
+            json={'username': 'viewer', 'password': 'viewer123'},
+        )
+        # Should succeed via demo mode fallback
+        assert response.status_code == 200, f'Expected 200 via demo fallback, got {response.status_code}'
+        data = response.json()
+        assert data['user_info']['username'] == 'viewer'
+        assert data['user_info']['role'] == 'viewer'
