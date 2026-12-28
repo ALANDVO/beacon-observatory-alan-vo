@@ -78,7 +78,7 @@ def create_access_token(data: dict) -> str:
 
     # Set expiration time (1 hour by default)
     expire = datetime.now(UTC) + timedelta(minutes=settings.token_expiry_minutes)
-    to_encode.update({"exp": expire.timestamp()})
+    to_encode.update({"exp": int(expire.timestamp()), "iat": int(__import__("datetime").datetime.now(__import__("datetime").UTC).timestamp())})
 
     # Encode the token
     encoded_jwt = jwt.encode(
@@ -311,7 +311,6 @@ async def logout(
     if settings.demo_mode or not settings.oidc_enabled:
         # Decode the JWT to get user info (without signature verification)
         from jose import jwt
-        from app.core.config import settings as app_settings
         # Try to get username from the token payload
         try:
             payload = jwt.decode(
